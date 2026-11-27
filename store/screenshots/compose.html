@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8" />
+<title>store screenshot</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1280px; height: 800px; overflow: hidden; }
+  body {
+    font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", "Segoe UI", sans-serif;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 96px 0 104px;
+    color: #1d1f3a;
+    background:
+      radial-gradient(900px 600px at 0% 0%, rgba(122, 96, 196, 0.28), transparent 60%),
+      radial-gradient(800px 700px at 100% 100%, rgba(84, 120, 214, 0.25), transparent 60%),
+      linear-gradient(135deg, #f3f2fb 0%, #eceffb 100%);
+  }
+  body.dark {
+    color: #eef0ff;
+    background:
+      radial-gradient(900px 600px at 0% 0%, rgba(122, 96, 196, 0.45), transparent 60%),
+      radial-gradient(800px 700px at 100% 100%, rgba(70, 100, 200, 0.4), transparent 60%),
+      linear-gradient(135deg, #17182a 0%, #12131f 100%);
+  }
+  .copy { width: 520px; }
+  .brand { display: flex; align-items: center; gap: 12px; font-size: 22px; font-weight: 700; margin-bottom: 36px; }
+  .brand img { width: 40px; height: 40px; border-radius: 50%; box-shadow: 0 4px 14px rgba(80, 70, 170, 0.3); }
+  h1 { font-size: 50px; line-height: 1.22; font-weight: 800; letter-spacing: -0.02em; white-space: pre-line; }
+  h1 em { font-style: normal; background: linear-gradient(90deg, #5b4fd0, #4f7fe0); -webkit-background-clip: text; color: transparent; }
+  body.dark h1 em { background: linear-gradient(90deg, #b3a8ff, #8fb3ff); -webkit-background-clip: text; }
+  p.sub { margin-top: 24px; font-size: 21px; line-height: 1.6; opacity: 0.72; white-space: pre-line; }
+  .chips { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 34px; }
+  .chip {
+    padding: 9px 16px; border-radius: 999px; font-size: 16px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.75); border: 1px solid rgba(90, 80, 180, 0.15);
+  }
+  body.dark .chip { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.12); }
+  kbd {
+    font-family: inherit; font-size: 15px; padding: 2px 8px; border-radius: 6px;
+    background: rgba(90, 80, 180, 0.12); margin-right: 4px;
+  }
+  body.dark kbd { background: rgba(255, 255, 255, 0.14); }
+  .shot {
+    flex-shrink: 0;
+    border-radius: 18px; overflow: hidden;
+    box-shadow: 0 30px 80px rgba(40, 30, 110, 0.28), 0 0 0 1px rgba(40, 30, 110, 0.08);
+    background: #fff;
+  }
+  body.dark .shot { box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.08); background: #1c1d20; }
+  .shot img { display: block; width: 436px; height: auto; max-height: 680px; }
+</style>
+</head>
+<body>
+  <div class="copy">
+    <div class="brand"><img src="../../icons/icon128.png" alt="" /> Tab Book</div>
+    <h1 id="title"></h1>
+    <p class="sub" id="sub"></p>
+    <div class="chips" id="chips"></div>
+  </div>
+  <div class="shot"><img id="shot" alt="" /></div>
+<script>
+  // ?img=raw/01.png&title=...&sub=...&chips=a|b|c&dark=1  (title 의 [텍스트] 는 강조색)
+  const q = new URLSearchParams(location.search);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  document.getElementById("title").innerHTML = esc(q.get("title") || "").replace(/\[(.+?)\]/g, "<em>$1</em>");
+  document.getElementById("sub").textContent = q.get("sub") || "";
+  document.getElementById("chips").innerHTML = (q.get("chips") || "").split("|").filter(Boolean)
+    .map((c) => `<span class="chip">${esc(c).replace(/\{(.+?)\}/g, "<kbd>$1</kbd>")}</span>`).join("");
+  document.getElementById("shot").src = q.get("img");
+  if (q.get("dark")) document.body.classList.add("dark");
+</script>
+</body>
+</html>

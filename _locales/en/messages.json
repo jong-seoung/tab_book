@@ -1,0 +1,30 @@
+{
+  "extName": {
+    "message": "Tab Book",
+    "description": "Extension name"
+  },
+  "extDescription": {
+    "message": "A lightweight tab manager: save your open tabs with a single shortcut and reopen them anytime, organized by category.",
+    "description": "Shown in the Chrome Web Store and chrome://extensions (max 132 chars)"
+  },
+  "actionTitle": {
+    "message": "Tab Book - View saved tabs",
+    "description": "Toolbar icon tooltip"
+  },
+  "cmdOpenPopup": {
+    "message": "Open Tab Book popup",
+    "description": "Shortcut description"
+  },
+  "cmdSaveCurrentTab": {
+    "message": "Save current tab",
+    "description": "Shortcut description"
+  },
+  "cmdSaveAllTabs": {
+    "message": "Save all tabs in current window",
+    "description": "Shortcut description"
+  },
+  "cmdOpenAllTabs": {
+    "message": "Open all links in a category",
+    "description": "Shortcut description"
+  }
+}

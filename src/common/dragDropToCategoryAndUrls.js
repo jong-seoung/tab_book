@@ -1,202 +1,111 @@
-import {
-  getCategories,
-  getSavedUrls,
-  setCategories,
-  setSavedUrls,
-} from "../useState.js";
-import { openUrlListByCategory } from "./afterEvent.js";
+import { getCategories } from "../useState.js";
+import { commit } from "../store.js";
+import { moveUrlToCategory, moveUrlInsideCategory } from "../saveurl/urlsCRUD.js";
 
-let currentDragType = null; // "category" 또는 "url" 또는 null
+const DRAG_MIME = "application/x-tab-book";
+let currentDragType = null; // "category" | "url" | null
 
-function setDragType(type) {
-  currentDragType = type;
+function readDragData(e) {
+  try {
+    return JSON.parse(e.dataTransfer.getData(DRAG_MIME));
+  } catch {
+    return null; // 외부에서 끌어온 텍스트 등은 무시
+  }
 }
 
-function clearDragType() {
-  currentDragType = null;
-}
-
-// 수정해야함
-function moveUrl(data, toCategory) {
-  const savedUrls = getSavedUrls();
-
-  let savedUrls_from = savedUrls[data.fromCategory];
-  let savedUrls_to = savedUrls[toCategory];
-
-  const [moved] = savedUrls_from.splice(data.fromIndex, 1);
-  savedUrls_to.push(moved);
-
-  const NewSavedUrls = {
-    ...savedUrls,
-    [data.fromCategory]: savedUrls_from,
-    [toCategory]: savedUrls_to,
-  };
-
-  setSavedUrls(NewSavedUrls);
-  chrome.storage.sync.set({ savedUrls: NewSavedUrls }, () => {
-    openUrlListByCategory(data.fromCategory);
-    openUrlListByCategory(toCategory);
+function clearDropIndicators() {
+  document.querySelectorAll(".drop-target, .drop-before").forEach((el) => {
+    el.classList.remove("drop-target", "drop-before");
   });
 }
 
-/**
- * 공통 Drag&Drop 이벤트 바인더
- * @param {HTMLElement} element - 드래그 대상 요소
- * @param {Object} options
- * @param {"url"|"category"} options.type - 드래그 타입
- * @param {Function} options.onDrop - drop 시 실행되는 콜백
- * @param {Function} [options.onOverStyle] - dragover 스타일 변경 함수
- * @param {Function} [options.onLeaveStyle] - dragleave 스타일 초기화 함수
- * @param {Function} [options.setDragData] - dragstart 시 전송할 데이터 설정
- */
-function createDragAndDropHandlers(
-  element,
-  { type, onDrop, onOverStyle, onLeaveStyle, setDragData }
-) {
-  element.addEventListener("dragstart", (e) => {
-    setDragType(type);
-    if (setDragData) {
-      e.dataTransfer.setData("text/plain", JSON.stringify(setDragData(e)));
-    }
-  });
-
-  element.addEventListener("dragend", () => {
-    clearDragType();
-  });
+function createDragAndDropHandlers(element, { type, onDrop, onOver, getDragData }) {
+  if (getDragData) {
+    element.addEventListener("dragstart", (e) => {
+      e.stopPropagation();
+      currentDragType = type;
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData(DRAG_MIME, JSON.stringify(getDragData()));
+      element.classList.add("dragging");
+    });
+    element.addEventListener("dragend", () => {
+      currentDragType = null;
+      element.classList.remove("dragging");
+      clearDropIndicators();
+    });
+  }
 
   element.addEventListener("dragover", (e) => {
+    if (!currentDragType) return; // 우리 앱 드래그가 아니면 드롭 불가
+    if (onOver(e) === false) return;
     e.preventDefault();
-    if (onOverStyle) onOverStyle(e);
   });
 
   element.addEventListener("dragleave", (e) => {
-    if (onLeaveStyle) onLeaveStyle(e);
+    if (!element.contains(e.relatedTarget)) element.classList.remove("drop-target", "drop-before");
   });
 
   element.addEventListener("drop", (e) => {
     e.preventDefault();
-
-    const data = JSON.parse(e.dataTransfer.getData("text/plain"));
-    onDrop(e, data);
+    e.stopPropagation();
+    clearDropIndicators();
+    const data = readDragData(e);
+    if (data) onDrop(data);
   });
 }
 
-/* ------------------- 카테고리 드래그 앤 드롭 ------------------- */
+/* ------------------- 카테고리 헤더 ------------------- */
+// 카테고리를 끌어 놓으면 순서 변경, URL 을 끌어 놓으면 그 카테고리로 이동
+// header 에 data-category 가 없으면(맨 아래 더미) 맨 뒤로 보낸다
 export function attachCategoryDragAndDrop(header) {
+  const target = header.dataset.category;
   createDragAndDropHandlers(header, {
     type: "category",
-    onOverStyle: () => {
-      if (currentDragType !== "category") {
-        header.style.color = "red";
-      } else {
-        header.style.borderTop = "2px dashed orange";
-      }
+    getDragData: target ? () => ({ type: "category", fromCategory: target }) : null,
+    onOver: () => {
+      if (currentDragType === "url" && !target) return false;
+      header.classList.add(currentDragType === "category" ? "drop-before" : "drop-target");
     },
-    onLeaveStyle: () => {
-      header.style.color = "";
-      header.style.borderTop = "";
-    },
-    setDragData: () => ({
-      type: "category",
-      fromCategory: header.dataset.category,
-    }),
-    onDrop: (_, data) => {
-      header.style.color = "";
-      header.style.borderTop = "";
-
-      const targetCategory = header.dataset.category;
-      if (currentDragType !== "category") {
-        moveUrl(data, targetCategory);
-      } else {
-        if (data.type === "category") {
-          moveCategory(data.fromCategory, targetCategory);
-        }
-      }
+    onDrop: (data) => {
+      if (data.type === "url") moveUrlToCategory(data.fromCategory, data.fromIndex, target);
+      else if (data.type === "category") moveCategory(data.fromCategory, target);
     },
   });
 }
 
-// from을 to 위로 보내기
-function moveCategory(fromCategory, toCategory) {
-  const categories = getCategories();
-  const fromIndex = categories.indexOf(fromCategory);
-
-  if (toCategory === undefined) {
-    const [moved] = categories.splice(fromIndex, 1);
-    categories.push(moved);
-  } else {
-    let toIndex = categories.indexOf(toCategory);
-    if (fromIndex < toIndex) toIndex--;
-    categories.splice(toIndex, 0, ...categories.splice(fromIndex, 1));
-  }
-
-  setCategories(categories);
-  chrome.storage.sync.set({ categories }, () => {});
+// from 을 to 앞으로 이동 (to 가 없으면 맨 뒤)
+function moveCategory(from, to) {
+  if (from === to) return;
+  const categories = getCategories().filter((c) => c !== from);
+  const index = to === undefined ? categories.length : categories.indexOf(to);
+  categories.splice(index, 0, from);
+  commit({ categories });
 }
 
-/* ------------------- URL 드래그 앤 드롭 ------------------- */
-export function attachUrlDragAndDropHandlers(urlItemDiv, categoryName) {
+/* ------------------- URL 항목 ------------------- */
+export function attachUrlDragAndDropHandlers(
+  urlItemDiv,
+  categoryName,
+  { draggable = true, droppable = true } = {}
+) {
   createDragAndDropHandlers(urlItemDiv, {
     type: "url",
-    setDragData: () => ({
-      type: "url",
-      fromCategory: categoryName,
-      fromIndex: Number(urlItemDiv.dataset.index),
-    }),
-    onOverStyle: (e) => {
-      if (currentDragType !== "url") return;
-      const target = e.target.closest(".url-item");
-      if (!target || target.parentNode !== urlItemDiv.parentNode) return;
-      target.style.borderTop = "1px solid orange";
+    getDragData: draggable
+      ? () => ({ type: "url", fromCategory: categoryName, fromIndex: Number(urlItemDiv.dataset.index) })
+      : null,
+    onOver: () => {
+      if (!droppable || currentDragType !== "url") return false;
+      urlItemDiv.classList.add("drop-before");
     },
-    onLeaveStyle: (e) => {
-      if (currentDragType !== "url") return;
-      const target = e.target.closest(".url-item");
-      if (!target || target.parentNode !== urlItemDiv.parentNode) return;
-      target.style.borderTop = "";
-    },
-    onDrop: (e, data) => {
-      if (data.fromCategory !== categoryName) return;
-
-      const target = e.target.closest(".url-item");
-      if (!target) return;
-
-      target.style.borderTop = "";
-
-      const fromIndex = data.fromIndex;
-      const toIndex = Number(target.dataset.index);
-
-      if (fromIndex !== toIndex) {
-        moveUrlInsideCategory(categoryName, fromIndex, toIndex);
+    onDrop: (data) => {
+      // 카테고리를 URL 위에 놓았을 때 첫 URL 이 움직이던 버그 방지: URL 드래그만 처리
+      if (data.type !== "url") return;
+      const toIndex = Number(urlItemDiv.dataset.index);
+      if (data.fromCategory === categoryName) {
+        moveUrlInsideCategory(categoryName, data.fromIndex, toIndex);
+      } else {
+        moveUrlToCategory(data.fromCategory, data.fromIndex, categoryName);
       }
     },
-  });
-}
-
-function moveUrlInsideCategory(categoryName, fromIndex, toIndex) {
-  const savedUrls = getSavedUrls();
-  let savedUrls_toMove = savedUrls[categoryName];
-
-  if (toIndex === savedUrls_toMove.length) {
-    const [moved] = savedUrls_toMove.splice(fromIndex, 1);
-    savedUrls_toMove.push(moved);
-  } else {
-    if (fromIndex < toIndex) toIndex--;
-    savedUrls_toMove.splice(
-      toIndex,
-      0,
-      ...savedUrls_toMove.splice(fromIndex, 1)
-    );
-  }
-
-  const NewSavedUrls = {
-    ...savedUrls,
-    [categoryName]: savedUrls_toMove,
-  };
-
-  setSavedUrls(NewSavedUrls);
-  
-  chrome.storage.sync.set({ savedUrls: NewSavedUrls }, () => {
-    openUrlListByCategory(categoryName);
   });
 }

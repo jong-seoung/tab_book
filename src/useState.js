@@ -1,21 +1,26 @@
-// usestate 구현
-export function useState(initialValue) {
-  let value = initialValue;
-  const listeners = [];
+// 팝업 화면 상태 (단일 스토어)
+// - setState 한 번에 렌더 한 번
+// - subscribe 는 Set 으로 관리해서 같은 함수를 여러 번 등록해도 한 번만 호출된다
+import { DEFAULT_CATEGORY } from "./constants.js";
 
-  const get = () => value;
-  const set = (newValue) => {
-    value = newValue;
-    listeners.forEach((fn)=> fn(value));
-  }
-  const subscribe = (fn) => listeners.push(fn);
-
-  return [get, set, subscribe];
+let state = {
+  categories: [DEFAULT_CATEGORY],
+  savedUrls: {},
+  activeCategory: DEFAULT_CATEGORY,
 };
+const listeners = new Set();
 
-export const [getCategories, setCategories, subscribeCategory] = useState([
-  "기본",
-]);
-export const [getSavedUrls, setSavedUrls, subscribeSavedUrls] = useState({});
-export const [getActiveCategory, setActiveCategory, subscribeActiveCategory] =
-  useState("기본");
+export const getState = () => state;
+export const getCategories = () => state.categories;
+export const getSavedUrls = () => state.savedUrls;
+export const getActiveCategory = () => state.activeCategory;
+
+export function setState(partial) {
+  state = { ...state, ...partial };
+  listeners.forEach((fn) => fn(state));
+}
+
+export function subscribe(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}

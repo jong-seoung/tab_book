@@ -1,3 +1,8 @@
 # secret keys
 secrets.json
 manifest.json
+# build output
+dist/
+
+# 스토어 스크린샷 원본 캡처 (store/screenshots/{ko,en} 를 만들 때 쓰는 중간 파일)
+store/screenshots/raw/

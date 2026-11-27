@@ -1,90 +1,39 @@
 import { createTrashCategory } from "./src/category/renderTrash.js";
-import { loadUserData } from "./src/user/loadUserData.js";
 import { setUpAddUrlButton } from "./src/activeCategory/saveButton.js";
 import { renderTooltip } from "./src/user/toolTip.js";
+import { renderActiveCategory, initCategoryDropdownEvent } from "./src/activeCategory/renderActiveCategory.js";
+import { renderCategories, createAddCategoryButton } from "./src/category/renderCategory.js";
+import { subscribe } from "./src/useState.js";
+import { syncFromStorage, requestSync } from "./src/store.js";
+import { isDataChange } from "./src/storage.js";
 
-import {
-  renderActiveCategory,
-  initCategoryDropdownEvent,
-} from "./src/activeCategory/renderActiveCategory.js";
+let initialized = false;
 
-import {
-  renderCategories,
-  createAddCategoryButton,
-} from "./src/category/renderCategory.js";
+function renderAll() {
+  renderActiveCategory();
+  renderCategories();
+  createTrashCategory();
+}
 
-import {
-  setCategories,
-  setSavedUrls,
-  setActiveCategory,
-  subscribeCategory,
-  subscribeSavedUrls,
-  subscribeActiveCategory,
-} from "./src/useState.js";
-
+/**
+ * 메인 화면 초기화. 여러 번 호출돼도 이벤트/구독은 한 번만 등록되고 데이터만 다시 읽는다.
+ * (예전에는 호출될 때마다 리스너가 중복 등록돼 드롭다운이 열리지 않고 메뉴가 계속 쌓였음)
+ */
 export async function loadData() {
-  loadUserData();
-  loadChromeStorage();
+  const firstLoad = !initialized;
+  if (firstLoad) {
+    initialized = true;
+    subscribe(renderAll);
+    initCategoryDropdownEvent();
+    createAddCategoryButton();
+    setUpAddUrlButton();
+    renderTooltip(renderAll);
 
-  subscribeCategory(renderCategories);
-  subscribeCategory(createTrashCategory);
-  subscribeCategory(renderActiveCategory);
-
-  subscribeSavedUrls(renderCategories);
-  subscribeSavedUrls(createTrashCategory);
-
-  subscribeActiveCategory(renderActiveCategory);
-
-  // 기능
-  initCategoryDropdownEvent();
-  createAddCategoryButton();
-  setUpAddUrlButton();
-  renderTooltip();
+    // 백그라운드 단축키 저장, 다른 기기 동기화 등 외부 변경을 화면에 반영
+    chrome.storage.onChanged.addListener((changes, area) => {
+      if (area === "sync" && isDataChange(changes)) requestSync();
+    });
+  }
+  await syncFromStorage({ force: firstLoad });
 }
 
-export async function loadChromeStorage() {
-  // chrome.storage.sync.remove(["categories", 'savedUrls', 'activeCategory'], () => {
-  // console.log("✅ savedUrls 와 activeCategory가 삭제되었습니다.");
-  // });
-  chrome.storage.sync.get(
-    ["categories", "savedUrls", "activeCategory"],
-    (data) => {
-      initializeDefaultStorageIfEmpty(data);
-    }
-  );
-}
-
-function initializeDefaultStorageIfEmpty(data) {
-  // 1. categories
-  const categories = data.categories || [];
-
-  if (categories.length === 0) {
-    const defaultCategories = ["기본"];
-    setCategories(defaultCategories);
-    chrome.storage.sync.set({ categories: defaultCategories });
-  } else {
-    setCategories(data.categories);
-  }
-
-  // 2. savedUrls
-  if (!data.savedUrls || Object.keys(data.savedUrls).length === 0) {
-    const defaultSavedUrls = { 기본: [] };
-    setSavedUrls(defaultSavedUrls);
-    chrome.storage.sync.set({ savedUrls: defaultSavedUrls });
-  } else {
-    setSavedUrls(data.savedUrls);
-  }
-
-  // 3. activeCategory
-  if (
-    data.activeCategory === "" ||
-    data.activeCategory === null ||
-    data.activeCategory === undefined
-  ) {
-    const defaultActiveCategory = "기본";
-    setActiveCategory(defaultActiveCategory);
-    chrome.storage.sync.set({ activeCategory: defaultActiveCategory });
-  } else {
-    setActiveCategory(data.activeCategory);
-  }
-}

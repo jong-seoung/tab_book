@@ -1,133 +1,121 @@
 import { getSavedUrls } from "../useState.js";
-import {
-  deleteUrlToButtonX,
-  restoreUrlToButton,
-  updateUrlItem,
-} from "./urlsCRUD.js";
+import { deleteUrlToButtonX, restoreUrlToButton, updateUrlItem } from "./urlsCRUD.js";
 import { attachUrlDragAndDropHandlers } from "../common/dragDropToCategoryAndUrls.js";
 import { showUrlEditModal } from "../common/confirm.js";
 import { t } from "../i18n/i18n.js";
+import { TRASH_CATEGORY } from "../constants.js";
+
+const FALLBACK_ICON = "icons/icon16.png";
+const EDIT_ICON_SVG =
+  '<svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75L3 17.25zm17.7-10.2a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>';
 
 export function renderUrls(category) {
-  const urls = getSavedUrls()[category];
+  const urls = getSavedUrls()[category] || [];
+  const isTrash = category === TRASH_CATEGORY;
 
-  // 휴지통 url 목록
-  if (category == "휴지통") {
-    return createUrlList(category, urls, true);
-  }
-  // 일반 url
-  return createUrlList(category, urls, false);
-}
-
-function createUrlList(category, urls, isTrash = false) {
   const urlList = document.createElement("div");
   urlList.className = "url-list";
 
-  if (!Array.isArray(urls) || urls.length === 0) {
-    const none = document.createElement("div");
-    none.textContent = isTrash ? t("trashEmpty") : t("noSavedUrls");
-    none.style.fontSize = "12px";
-    urlList.appendChild(none);
+  if (urls.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "url-list-empty";
+    empty.textContent = isTrash ? t("trashEmpty") : t("noSavedUrls");
+    urlList.appendChild(empty);
+    // 비어 있는 카테고리에도 URL 을 끌어다 놓을 수 있게 드롭 영역 유지
+    if (!isTrash) urlList.appendChild(createDropTail(category, 0));
     return urlList;
   }
 
   urls.forEach((item, index) => {
-    const div = document.createElement("div");
-    div.className = "url-item";
-    div.draggable = true;
-    div.dataset.isEditing = "false";
-    div.dataset.url = item.url;
-    div.dataset.index = index;
-
-    const favicon = document.createElement("img");
-    favicon.className = "url-favicon";
-    try {
-      const domain = new URL(item.url).hostname;
-      favicon.src = `https://www.google.com/s2/favicons?domain=${domain}&sz=16`;
-    } catch {
-      favicon.src = chrome.runtime.getURL("icons/default_favicon.png");
-    }
-    favicon.onerror = () => {
-      favicon.src = chrome.runtime.getURL("icons/default_favicon.png");
-    };
-
-    const link = document.createElement(isTrash ? "a" : "p");
-    if (isTrash) {
-      link.href = item.url;
-      link.target = "_blank";
-      link.rel = "noopener noreferrer";
-      link.style.display = "inline-block";
-      link.style.maxWidth = "70%";
-      link.style.overflow = "hidden";
-      link.style.textOverflow = "ellipsis";
-      link.style.whiteSpace = "nowrap";
-    }
-    link.textContent = item.title || item.url;
-
-    attachUrlDragAndDropHandlers(div, category);
-
-    const deleteBtn = document.createElement("button");
-    deleteBtn.textContent = "x";
-    deleteBtn.className = "deleteBtn";
-    deleteBtn.style.marginRight = isTrash ? "7px" : "0";
-    deleteBtn.addEventListener("click", () =>
-      deleteUrlToButtonX(category, item)
-    );
-
-    if (isTrash) {
-      link.addEventListener("click", () => chrome.tabs.create({ url: item.url }));
-
-      const restoreBtn = document.createElement("button");
-      restoreBtn.textContent = t("restore");
-      restoreBtn.className = "restoreBtn";
-      restoreBtn.style.textAlign = "right";
-      restoreBtn.addEventListener("click", () => restoreUrlToButton(item));
-
-      const btnDiv = document.createElement("div");
-      btnDiv.style.justifyContent = "center";
-      btnDiv.append(restoreBtn, deleteBtn);
-      div.style.justifyContent = "space-between";
-      const linkWrapper = document.createElement("div");
-      linkWrapper.style.cssText = "display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow:hidden;";
-      linkWrapper.append(favicon, link);
-      div.append(linkWrapper, btnDiv);
-    } else {
-      const editBtn = document.createElement("button");
-      editBtn.className = "editBtn";
-      editBtn.innerHTML = '<span class="material-symbols-outlined" style="font-size:13px;vertical-align:middle;">edit</span>';
-      editBtn.addEventListener("click", (e) => {
-        e.stopPropagation();
-        showUrlEditModal(item, (newTitle, newUrl) => {
-          updateUrlItem(category, item, newTitle, newUrl);
-        });
-      });
-
-      link.addEventListener("click", () => chrome.tabs.create({ url: item.url }));
-
-      const btnDiv = document.createElement("div");
-      btnDiv.append(editBtn, deleteBtn);
-      const linkWrapper = document.createElement("div");
-      linkWrapper.style.cssText = "display:flex;align-items:center;gap:5px;flex:1;min-width:0;overflow:hidden;";
-      linkWrapper.append(favicon, link);
-      div.append(linkWrapper, btnDiv);
-    }
-
-    urlList.appendChild(div);
+    urlList.appendChild(createUrlItem(category, item, index, isTrash));
   });
 
-  if (!isTrash) {
-    const dummyWrapper = document.createElement("div");
-    dummyWrapper.className = "url-item";
-    dummyWrapper.dataset.index = urls.length;
-    dummyWrapper.innerText = " ";
-    dummyWrapper.style.height = "5px";
-    dummyWrapper.draggable = false;
-
-    const link = document.createElement("p");
-    attachUrlDragAndDropHandlers(dummyWrapper, category);
-    dummyWrapper.appendChild(link);
-    urlList.appendChild(dummyWrapper);
-  }
+  if (!isTrash) urlList.appendChild(createDropTail(category, urls.length));
   return urlList;
 }
 
+function createFavicon(url) {
+  const favicon = document.createElement("img");
+  favicon.className = "url-favicon";
+  favicon.alt = "";
+  // 대체 아이콘도 실패하면 onerror 가 무한 반복되므로 한 번만 시도
+  favicon.onerror = () => {
+    favicon.onerror = null;
+    favicon.src = chrome.runtime.getURL(FALLBACK_ICON);
+  };
+  try {
+    const { hostname } = new URL(url);
+    favicon.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(hostname)}&sz=32`;
+  } catch {
+    favicon.src = chrome.runtime.getURL(FALLBACK_ICON);
+  }
+  return favicon;
+}
+
+function createIconButton(className, label, content, onClick) {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = `url-action ${className}`;
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  if (content.startsWith("<svg")) btn.innerHTML = content;
+  else btn.textContent = content;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return btn;
+}
+
+function createUrlItem(category, item, index, isTrash) {
+  const div = document.createElement("div");
+  div.className = isTrash ? "url-item trash-item" : "url-item";
+  div.draggable = true;
+  div.dataset.index = index;
+  attachUrlDragAndDropHandlers(div, category, { droppable: !isTrash });
+
+  // 링크: 클릭 시 새 탭에서 열기 (휴지통은 href+리스너가 함께 있어 두 번 열리던 문제 수정)
+  const link = document.createElement("button");
+  link.type = "button";
+  link.className = "url-link";
+  link.textContent = item.title || item.url;
+  link.title = `${item.title || ""}\n${item.url}`.trim();
+  link.addEventListener("click", () => chrome.tabs.create({ url: item.url }));
+
+  const linkWrapper = document.createElement("div");
+  linkWrapper.className = "url-link-wrapper";
+  linkWrapper.append(createFavicon(item.url), link);
+
+  const actions = document.createElement("div");
+  actions.className = "url-actions";
+
+  if (isTrash) {
+    const restoreBtn = createIconButton("restoreBtn", t("restore"), t("restore"), () =>
+      restoreUrlToButton(item)
+    );
+    actions.append(restoreBtn);
+  } else {
+    const editBtn = createIconButton("editBtn", t("edit"), EDIT_ICON_SVG, () =>
+      showUrlEditModal(item, (newTitle, newUrl) => updateUrlItem(category, item, newTitle, newUrl))
+    );
+    actions.append(editBtn);
+  }
+  actions.append(
+    createIconButton("deleteBtn", isTrash ? t("deletePermanently") : t("delete"), "✕", () =>
+      deleteUrlToButtonX(category, item)
+    )
+  );
+
+  div.append(linkWrapper, actions);
+  return div;
+}
+
+// 목록 맨 끝 드롭 영역 (맨 뒤로 이동)
+function createDropTail(category, index) {
+  const tail = document.createElement("div");
+  tail.className = "url-item url-drop-tail";
+  tail.dataset.index = index;
+  tail.draggable = false;
+  attachUrlDragAndDropHandlers(tail, category, { draggable: false });
+  return tail;
+}

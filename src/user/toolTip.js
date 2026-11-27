@@ -1,270 +1,132 @@
 import { t, applyI18nToDOM } from "../i18n/i18n.js";
 import { createLanguageDropdown } from "../i18n/LanguageToggle.js";
-import { loadData } from "../../loadData.js";
 
-export function renderTooltip() {
-  const toolTipDiv = document.getElementById("tool-tips");
+const GUIDE_URL = "https://jongseoung.tistory.com/380";
 
-  if (toolTipDiv.querySelector("p")) {
-    return;
-  }
+// 설정 패널 (가이드 링크 / 언어 / 빠른 저장 / 다크 모드)
+// 예전에는 hover 로만 열리고 반투명 배경이라 뒤 내용과 겹쳐 읽기 어려웠음 → 클릭 토글 + 불투명 패널
+/** @param {() => void} onLocaleChange 언어가 바뀌면 화면을 다시 그리는 콜백 */
+export function renderTooltip(onLocaleChange = () => {}) {
+  const host = document.getElementById("tool-tips");
 
-  const infoIcon = document.createElement("p");
-  infoIcon.textContent = "ⓘ";
-  infoIcon.style.color = "gray";
-  infoIcon.style.fontSize = "14px";
-  infoIcon.style.cursor = "pointer";
-  infoIcon.style.position = "relative";
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "settings-trigger";
+  trigger.setAttribute("aria-haspopup", "true");
+  trigger.setAttribute("aria-expanded", "false");
+  trigger.innerHTML =
+    '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M19.14 12.94a7.07 7.07 0 0 0 0-1.88l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7 7 0 0 0-1.63-.94l-.36-2.54A.5.5 0 0 0 13.9 2.4h-3.84a.5.5 0 0 0-.49.42l-.36 2.54c-.59.24-1.13.56-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.67 8.88a.5.5 0 0 0 .12.64l2.03 1.58a7.07 7.07 0 0 0 0 1.88l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.3.6.22l2.39-.96c.5.38 1.04.7 1.63.94l.36 2.54c.04.24.25.42.49.42h3.84c.24 0 .45-.18.49-.42l.36-2.54c.59-.24 1.13-.56 1.63-.94l2.39.96c.22.08.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>';
 
-  const tooltip = document.createElement("span");
-  chrome.commands.getAll((commands) => {
-    const lines = [];
-    lines.push(
-      `<a class="a-decoration" href="https://jongseoung.tistory.com/380" target="_blank" style="color: #fff;">${t("goToGuide")}</a>`
-    );
+  const panel = document.createElement("div");
+  panel.className = "settings-panel";
+  panel.hidden = true;
 
-    tooltip.innerHTML = "";
+  const setOpen = (open) => {
+    panel.hidden = !open;
+    trigger.setAttribute("aria-expanded", String(open));
+  };
+  trigger.addEventListener("click", (e) => {
+    e.stopPropagation();
+    setOpen(panel.hidden);
+  });
+  panel.addEventListener("click", (e) => e.stopPropagation());
+  document.addEventListener("click", () => setOpen(false));
+  document.addEventListener("keydown", (e) => e.key === "Escape" && setOpen(false));
 
-    // 가이드 링크 영역
-    const guideSection = document.createElement("div");
-    guideSection.style.padding = "6px 0";
-    guideSection.innerHTML = lines.join("");
+  const build = () => {
+    trigger.title = t("settings");
+    trigger.setAttribute("aria-label", t("settings"));
+    panel.replaceChildren(buildLinks(), buildOptions(() => {
+      onLocaleChange();
+      build();
+    }));
+  };
+  build();
 
-    const shortcutLink = document.createElement("a");
-    shortcutLink.textContent = t("goToShortcuts");
-    shortcutLink.href = "#";
-    shortcutLink.style.color = "#fff";
-    shortcutLink.style.display = "block";
-    shortcutLink.style.marginTop = "4px";
-    shortcutLink.className = "a-decoration";
-    shortcutLink.addEventListener("click", (e) => {
-      e.preventDefault();
-      chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
-    });
-    guideSection.appendChild(shortcutLink);
+  host.replaceChildren(trigger, panel);
+}
 
-    // 구분선
-    const divider = document.createElement("div");
-    divider.style.borderTop = "1px solid rgba(255, 255, 255, 0.3)";
-    divider.style.margin = "0";
+function buildLinks() {
+  const section = document.createElement("div");
+  section.className = "settings-section";
 
-    // Option 영역
-    const optionSection = document.createElement("div");
-    optionSection.style.padding = "6px 0 4px";
+  const guide = document.createElement("a");
+  guide.className = "settings-link";
+  guide.href = GUIDE_URL;
+  guide.target = "_blank";
+  guide.rel = "noopener noreferrer";
+  guide.textContent = t("goToGuide");
 
-    const optionLabel = document.createElement("div");
-    optionLabel.textContent = t("option");
-    optionLabel.style.fontSize = "11px";
-    optionLabel.style.color = "rgba(255, 255, 255, 0.7)";
-    optionLabel.style.marginBottom = "6px";
-
-    // Language 행
-    const langRow = document.createElement("div");
-    langRow.style.display = "flex";
-    langRow.style.alignItems = "center";
-    langRow.style.justifyContent = "space-between";
-    langRow.style.marginBottom = "6px";
-
-    const langLabel = document.createElement("div");
-    langLabel.textContent = "Language";
-    langLabel.style.fontSize = "11px";
-    langLabel.style.color = "rgba(255, 255, 255, 0.5)";
-
-    const langDropdown = createLanguageDropdown((newLocale) => {
-      applyI18nToDOM();
-      loadData();
-      const toolTipDiv = document.getElementById("tool-tips");
-      toolTipDiv.innerHTML = "";
-      renderTooltip();
-    });
-
-    langRow.append(langLabel, langDropdown);
-
-    // Quick Save 행
-    const quickSaveRow = document.createElement("div");
-    quickSaveRow.style.display = "flex";
-    quickSaveRow.style.alignItems = "center";
-    quickSaveRow.style.justifyContent = "space-between";
-
-    const quickSaveLabel = document.createElement("div");
-    quickSaveLabel.textContent = t("quickSave");
-    quickSaveLabel.style.fontSize = "11px";
-    quickSaveLabel.style.color = "rgba(255, 255, 255, 0.5)";
-
-    const toggleWrapper = document.createElement("label");
-    toggleWrapper.style.position = "relative";
-    toggleWrapper.style.display = "inline-block";
-    toggleWrapper.style.width = "32px";
-    toggleWrapper.style.height = "18px";
-    toggleWrapper.style.cursor = "pointer";
-
-    const quickSaveToggle = document.createElement("input");
-    quickSaveToggle.type = "checkbox";
-    quickSaveToggle.style.opacity = "0";
-    quickSaveToggle.style.width = "0";
-    quickSaveToggle.style.height = "0";
-
-    const slider = document.createElement("span");
-    slider.style.position = "absolute";
-    slider.style.inset = "0";
-    slider.style.backgroundColor = "#555";
-    slider.style.borderRadius = "18px";
-    slider.style.transition = "background-color 0.2s";
-
-    const knob = document.createElement("span");
-    knob.style.position = "absolute";
-    knob.style.height = "14px";
-    knob.style.width = "14px";
-    knob.style.left = "2px";
-    knob.style.bottom = "2px";
-    knob.style.backgroundColor = "#fff";
-    knob.style.borderRadius = "50%";
-    knob.style.transition = "transform 0.2s";
-
-    slider.appendChild(knob);
-    toggleWrapper.append(quickSaveToggle, slider);
-
-    function updateToggleVisual(checked) {
-      slider.style.backgroundColor = checked ? "#4CAF50" : "#555";
-      knob.style.transform = checked ? "translateX(14px)" : "translateX(0)";
-    }
-
-    chrome.storage.sync.get(["quickSave"], (result) => {
-      quickSaveToggle.checked = result.quickSave === true;
-      updateToggleVisual(quickSaveToggle.checked);
-    });
-
-    quickSaveToggle.addEventListener("change", () => {
-      updateToggleVisual(quickSaveToggle.checked);
-      chrome.storage.sync.set({ quickSave: quickSaveToggle.checked });
-    });
-
-    quickSaveRow.append(quickSaveLabel, toggleWrapper);
-
-    // Dark Mode 행
-    const darkModeRow = document.createElement("div");
-    darkModeRow.style.display = "flex";
-    darkModeRow.style.alignItems = "center";
-    darkModeRow.style.justifyContent = "space-between";
-    darkModeRow.style.marginTop = "6px";
-
-    const darkModeLabel = document.createElement("div");
-    darkModeLabel.textContent = t("darkMode");
-    darkModeLabel.style.fontSize = "11px";
-    darkModeLabel.style.color = "rgba(255, 255, 255, 0.5)";
-
-    const darkModeToggleWrapper = document.createElement("label");
-    darkModeToggleWrapper.style.position = "relative";
-    darkModeToggleWrapper.style.display = "inline-block";
-    darkModeToggleWrapper.style.width = "32px";
-    darkModeToggleWrapper.style.height = "18px";
-    darkModeToggleWrapper.style.cursor = "pointer";
-
-    const darkModeToggle = document.createElement("input");
-    darkModeToggle.type = "checkbox";
-    darkModeToggle.style.opacity = "0";
-    darkModeToggle.style.width = "0";
-    darkModeToggle.style.height = "0";
-
-    const darkModeSlider = document.createElement("span");
-    darkModeSlider.style.position = "absolute";
-    darkModeSlider.style.inset = "0";
-    darkModeSlider.style.backgroundColor = "#555";
-    darkModeSlider.style.borderRadius = "18px";
-    darkModeSlider.style.transition = "background-color 0.2s";
-
-    const darkModeKnob = document.createElement("span");
-    darkModeKnob.style.position = "absolute";
-    darkModeKnob.style.height = "14px";
-    darkModeKnob.style.width = "14px";
-    darkModeKnob.style.left = "2px";
-    darkModeKnob.style.bottom = "2px";
-    darkModeKnob.style.backgroundColor = "#fff";
-    darkModeKnob.style.borderRadius = "50%";
-    darkModeKnob.style.transition = "transform 0.2s";
-
-    darkModeSlider.appendChild(darkModeKnob);
-    darkModeToggleWrapper.append(darkModeToggle, darkModeSlider);
-
-    function updateDarkModeVisual(checked) {
-      darkModeSlider.style.backgroundColor = checked ? "#4CAF50" : "#555";
-      darkModeKnob.style.transform = checked ? "translateX(14px)" : "translateX(0)";
-    }
-
-    function applyDarkMode(enabled) {
-      if (enabled) {
-        document.body.classList.add("dark-mode");
-      } else {
-        document.body.classList.remove("dark-mode");
-      }
-    }
-
-    chrome.storage.sync.get(["darkMode"], (result) => {
-      darkModeToggle.checked = result.darkMode === true;
-      updateDarkModeVisual(darkModeToggle.checked);
-      applyDarkMode(darkModeToggle.checked);
-    });
-
-    darkModeToggle.addEventListener("change", () => {
-      updateDarkModeVisual(darkModeToggle.checked);
-      applyDarkMode(darkModeToggle.checked);
-      chrome.storage.sync.set({ darkMode: darkModeToggle.checked });
-    });
-
-    darkModeRow.append(darkModeLabel, darkModeToggleWrapper);
-
-    optionSection.append(optionLabel, langRow, quickSaveRow, darkModeRow);
-
-    tooltip.append(guideSection, divider, optionSection);
+  const shortcuts = document.createElement("a");
+  shortcuts.className = "settings-link";
+  shortcuts.href = "#";
+  shortcuts.textContent = t("goToShortcuts");
+  shortcuts.addEventListener("click", (e) => {
+    e.preventDefault();
+    chrome.tabs.create({ url: "chrome://extensions/shortcuts" });
   });
 
-  tooltip.style.visibility = "hidden";
-  tooltip.style.width = "200px";
-  tooltip.style.backgroundColor = "rgba(85, 85, 85, 0.7)";
-  tooltip.style.color = "#fff";
-  tooltip.style.textAlign = "center";
-  tooltip.style.borderRadius = "6px";
-  tooltip.style.padding = "8px";
-  tooltip.style.position = "absolute";
-  tooltip.style.zIndex = "1";
-  tooltip.style.top = "120%";
-  tooltip.style.transform = "translateX(-95%)";
-  tooltip.style.opacity = "0";
-  tooltip.style.transition = "opacity 0.2s";
-  tooltip.style.fontSize = "13px";
-  tooltip.style.pointerEvents = "auto";
-  tooltip.style.whiteSpace = "normal";
-  tooltip.style.boxSizing = "border-box";
+  section.append(guide, shortcuts);
+  return section;
+}
 
-  let hideTooltipTimeout;
+function buildOptions(onLocaleChange) {
+  const section = document.createElement("div");
+  section.className = "settings-section";
 
-  infoIcon.addEventListener("mouseenter", () => {
-    clearTimeout(hideTooltipTimeout);
-    tooltip.style.visibility = "visible";
-    tooltip.style.opacity = "1";
+  const heading = document.createElement("div");
+  heading.className = "settings-heading";
+  heading.textContent = t("option");
+
+  const language = createLanguageDropdown(() => {
+    // 같은 데이터를 새 언어로 다시 그리기 (예전엔 loadData 재호출로 리스너가 중복 등록됐음)
+    applyI18nToDOM();
+    onLocaleChange();
   });
 
-  tooltip.addEventListener("mouseenter", () => {
-    clearTimeout(hideTooltipTimeout);
-    tooltip.style.visibility = "visible";
-    tooltip.style.opacity = "1";
+  section.append(
+    heading,
+    settingRow("Language", language),
+    settingRow(t("quickSave"), createSwitch("quickSave", t("quickSaveDesc"))),
+    settingRow(
+      t("darkMode"),
+      createSwitch("darkMode", "", (on) => document.body.classList.toggle("dark-mode", on))
+    )
+  );
+  return section;
+}
+
+function settingRow(label, control) {
+  const row = document.createElement("label");
+  row.className = "settings-row";
+  const text = document.createElement("span");
+  text.textContent = label;
+  row.append(text, control);
+  return row;
+}
+
+/** chrome.storage.sync 의 boolean 값에 연결된 토글 스위치 */
+function createSwitch(storageKey, description, onChange = () => {}) {
+  const wrapper = document.createElement("span");
+  wrapper.className = "switch";
+  if (description) wrapper.title = description;
+
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.setAttribute("role", "switch");
+
+  const slider = document.createElement("span");
+  slider.className = "switch-slider";
+  slider.setAttribute("aria-hidden", "true");
+
+  chrome.storage.sync.get([storageKey], (result) => {
+    input.checked = result[storageKey] === true;
+  });
+  input.addEventListener("change", () => {
+    onChange(input.checked);
+    chrome.storage.sync.set({ [storageKey]: input.checked });
   });
 
-  infoIcon.addEventListener("mouseleave", () => {
-    hideTooltipTimeout = setTimeout(() => {
-      tooltip.style.visibility = "hidden";
-      tooltip.style.opacity = "0";
-    }, 300);
-  });
-
-  tooltip.addEventListener("mouseleave", () => {
-    hideTooltipTimeout = setTimeout(() => {
-      tooltip.style.visibility = "hidden";
-      tooltip.style.opacity = "0";
-    }, 300);
-  });
-
-  infoIcon.appendChild(tooltip);
-
-  toolTipDiv.append(infoIcon);
+  wrapper.append(input, slider);
+  return wrapper;
 }

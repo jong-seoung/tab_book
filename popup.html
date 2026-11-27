@@ -4,94 +4,83 @@
     <meta charset="UTF-8" />
     <title>Tab Book</title>
     <link rel="stylesheet" href="css/popup.css" />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap"
-      rel="stylesheet"
-    />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
-    />
   </head>
   <body>
-    <div id="loading" style="text-align: center; padding: 1em" data-i18n="loading">로딩 중...</div>
+    <div id="loading" class="loading" data-i18n="loading">로딩 중...</div>
 
-    <div id="category-picker" style="display: none; padding: 6px 0;">
-      <h3 id="picker-title" style="font-size: 15px; margin-bottom: 8px; text-align: center;"></h3>
-      <p id="picker-tooltip1" style="font-size: 12px; color: gray; margin-bottom: 12px; text-align: center;"></p>
-      <div id="picker-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
-      <p id="picker-tooltip2" style="font-size: 10px; color: gray; margin-top: 12px; text-align: center;"></p>
-    </div>
+    <!-- 단축키 저장 시 카테고리 선택 -->
+    <section id="category-picker" class="picker" hidden>
+      <h3 id="picker-title" class="picker-title"></h3>
+      <p id="picker-tooltip1" class="picker-desc"></p>
+      <div id="picker-list" class="picker-list"></div>
+      <p id="picker-tooltip2" class="picker-hint"></p>
+    </section>
 
-    <div id="open-all-picker" style="display: none; padding: 6px 0;">
-      <h3 id="open-all-title" style="font-size: 15px; margin-bottom: 8px; text-align: center;"></h3>
-      <p id="open-all-tooltip1" style="font-size: 12px; color: gray; margin-bottom: 12px; text-align: center;"></p>
-      <div id="open-all-list" style="display: flex; flex-direction: column; gap: 6px;"></div>
-      <p id="open-all-tooltip2" style="font-size: 10px; color: gray; margin-top: 12px; text-align: center;"></p>
-    </div>
+    <!-- 단축키 전체 열기 시 카테고리 선택 -->
+    <section id="open-all-picker" class="picker" hidden>
+      <h3 id="open-all-title" class="picker-title"></h3>
+      <p id="open-all-tooltip1" class="picker-desc"></p>
+      <div id="open-all-list" class="picker-list"></div>
+      <p id="open-all-tooltip2" class="picker-hint"></p>
+    </section>
 
-    <div id="main-content" style="display: none">
-      <div>
-        <div style="display: flex; justify-content: space-between">
-          <h3>📌 <span data-i18n="activeCategory">활성화 카테고리</span></h3>
-          <div id="tool-tips"></div>
+    <main id="main-content" hidden>
+      <header class="app-header">
+        <div class="app-brand">
+          <img src="icons/icon32.png" alt="" width="18" height="18" />
+          <span>Tab Book</span>
         </div>
-        <div class="category-box">
-          <div
-            id="category-box-header"
-            style="
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              cursor: pointer;
-            "
+        <div id="tool-tips"></div>
+      </header>
+
+      <h3 class="section-title" data-i18n="activeCategory">활성화 카테고리</h3>
+
+      <div class="category-box">
+        <div id="category-box-header" class="category-box-header">
+          <button
+            type="button"
+            id="activeCategoryToggle"
+            class="active-category"
+            aria-haspopup="listbox"
+            aria-expanded="false"
           >
-            <div style="margin-left: 10px">
-              <div id="activeCategory" class="active-category">
-                <span><span id="currentCategory">기본</span></span>
-              </div>
-            </div>
-            <div style="display: flex; justify-content: space-between">
-              <div
-                id="save-tab"
-                style="
-                  justify-content: center;
-                  align-items: center;
-                  flex-direction: column;
-                  text-align: center;
-                "
-              >
-                <div id="shortcut-save-tab" style="font-size: 9px; color: gray"></div>
-                <div style="font-size: 11px; color: gray" data-i18n="saveCurrentTab">현재 탭 저장</div>
-              </div>
-              <div style="border-left: 1px solid #ccc; margin: 0px 6px"></div>
-
-              <div
-                id="save-tabs"
-                style="
-                  justify-content: center;
-                  align-items: center;
-                  flex-direction: column;
-                  text-align: center;
-                "
-              >
-                <div id="shortcut-save-tabs" style="font-size: 9px; color: gray"></div>
-                <div style="font-size: 11px; color: gray" data-i18n="saveAllTabs">전체 탭 저장</div>
-              </div>
-            </div>
+            <span id="currentCategory" class="current-category">기본</span>
+            <span class="dropdown-arrow" aria-hidden="true"></span>
+          </button>
+          <div class="save-buttons">
+            <button type="button" id="save-tab" class="save-btn">
+              <span id="shortcut-save-tab" class="shortcut"></span>
+              <span class="save-label" data-i18n="saveCurrentTab">현재 탭 저장</span>
+            </button>
+            <span class="save-divider" aria-hidden="true"></span>
+            <button type="button" id="save-tabs" class="save-btn">
+              <span id="shortcut-save-tabs" class="shortcut"></span>
+              <span class="save-label" data-i18n="saveAllTabs">전체 탭 저장</span>
+            </button>
           </div>
-          <div id="categoryList" style="padding: 0px; margin-left: 10px"></div>
         </div>
+        <div id="categoryList" class="category-dropdown" role="listbox"></div>
       </div>
-      <h3>📌 <span data-i18n="categoryList">카테고리 목록</span></h3>
+
+      <h3 class="section-title" data-i18n="categoryList">카테고리 목록</h3>
       <div id="categoryContainer"></div>
       <div id="trashCategoryContainer"></div>
 
-      <button id="addCategoryBtn">+</button>
+      <button type="button" id="addCategoryBtn" class="add-category-btn">
+        <span aria-hidden="true">+</span> <span data-i18n="addCategory">카테고리 추가</span>
+      </button>
       <div id="newCategoryInput" class="input-group">
-        <input type="text" id="newCategory" data-i18n-placeholder="newCategoryPlaceholder" placeholder="새 카테고리 이름" />
+        <input
+          type="text"
+          id="newCategory"
+          maxlength="40"
+          data-i18n-placeholder="newCategoryPlaceholder"
+          placeholder="새 카테고리 이름"
+        />
+        <button type="button" id="confirmAddCategoryBtn" data-i18n="add">추가</button>
       </div>
-    </div>
+      <p id="newCategoryError" class="input-error" role="alert"></p>
+    </main>
     <script type="module" src="popup.js"></script>
   </body>
 </html>

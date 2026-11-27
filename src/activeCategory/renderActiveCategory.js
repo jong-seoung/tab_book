@@ -1,51 +1,52 @@
 import { getCategories, getActiveCategory } from "../useState.js";
 import { changeActiveCategory } from "../category/categoryCRUD.js";
 import { translateCategoryName } from "../i18n/i18n.js";
+import { TRASH_CATEGORY } from "../constants.js";
 
-export function renderActiveCategory() {
-  const currentCategoryDisplay = document.getElementById("currentCategory");
-  const categoryList = document.getElementById("categoryList");
+const getList = () => document.getElementById("categoryList");
+const getToggle = () => document.getElementById("activeCategoryToggle");
 
-  // 드롭다운 열린 상태 저장
-  const isOpen = categoryList.style.display === "block";
-
-  categoryList.innerHTML = "";
-
-  const categories = getCategories();
-  const activeCategory = getActiveCategory();
-
-  categories.forEach((category) => {
-    if (category === "휴지통") return;
-
-    const categoryItem = document.createElement("div");
-    categoryItem.className = "category-item";
-    categoryItem.textContent = translateCategoryName(category);
-
-    // 활성화 카테고리 디자인
-    if (category === activeCategory) {
-      currentCategoryDisplay.textContent = translateCategoryName(activeCategory);
-      categoryItem.style.fontWeight = "bold";
-      categoryItem.style.color = "green";
-      categoryItem.style.pointerEvents = "none";
-    }
-
-    // 활성화 카테고리 클릭으로 변경
-    categoryItem.addEventListener("click", () => {
-      changeActiveCategory(category);
-      categoryList.style.display = "none";
-    });
-
-    categoryList.appendChild(categoryItem);
-  });
-
-  if (isOpen) categoryList.style.display = "block";
+function setDropdownOpen(open) {
+  getList().classList.toggle("open", open);
+  getToggle().setAttribute("aria-expanded", String(open));
 }
 
+export function renderActiveCategory() {
+  const list = getList();
+  const active = getActiveCategory();
+  document.getElementById("currentCategory").textContent = translateCategoryName(active);
+
+  list.replaceChildren(
+    ...getCategories()
+      .filter((category) => category !== TRASH_CATEGORY)
+      .map((category) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = "category-item";
+        item.setAttribute("role", "option");
+        item.textContent = translateCategoryName(category);
+        if (category === active) {
+          item.classList.add("selected");
+          item.setAttribute("aria-selected", "true");
+        }
+        item.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setDropdownOpen(false);
+          if (category !== active) changeActiveCategory(category);
+        });
+        return item;
+      })
+  );
+}
+
+// 팝업 생애 동안 한 번만 호출 (여러 번 등록되면 토글이 두 번 일어나 드롭다운이 열리지 않던 버그)
 export function initCategoryDropdownEvent() {
-  const header = document.getElementById("category-box-header");
-  const categoryList = document.getElementById("categoryList");
-  header.addEventListener("click", () => {
-    categoryList.style.display =
-      categoryList.style.display === "block" ? "none" : "block";
+  getToggle().addEventListener("click", (e) => {
+    e.stopPropagation();
+    setDropdownOpen(!getList().classList.contains("open"));
   });
+  document.addEventListener("click", (e) => {
+    if (!getList().contains(e.target)) setDropdownOpen(false);
+  });
+  document.addEventListener("keydown", (e) => e.key === "Escape" && setDropdownOpen(false));
 }

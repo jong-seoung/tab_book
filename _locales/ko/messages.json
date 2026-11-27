@@ -1,0 +1,30 @@
+{
+  "extName": {
+    "message": "Tab Book",
+    "description": "확장 프로그램 이름"
+  },
+  "extDescription": {
+    "message": "작업 중인 탭들을 단축키 하나로 저장하고 쉽게 불러올 수 있는 가벼운 탭 관리 확장 프로그램",
+    "description": "웹스토어 / chrome://extensions 에 표시되는 설명 (최대 132자)"
+  },
+  "actionTitle": {
+    "message": "Tab Book - 저장한 탭 보기",
+    "description": "툴바 아이콘 툴팁"
+  },
+  "cmdOpenPopup": {
+    "message": "Tab Book 팝업 열기",
+    "description": "단축키 설명"
+  },
+  "cmdSaveCurrentTab": {
+    "message": "현재 탭 저장",
+    "description": "단축키 설명"
+  },
+  "cmdSaveAllTabs": {
+    "message": "현재 창의 모든 탭 저장",
+    "description": "단축키 설명"
+  },
+  "cmdOpenAllTabs": {
+    "message": "카테고리의 모든 링크 열기",
+    "description": "단축키 설명"
+  }
+}

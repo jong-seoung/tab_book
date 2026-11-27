@@ -1,85 +1,52 @@
-import { getSavedUrls, setSavedUrls } from "../useState.js";
+import { getSavedUrls } from "../useState.js";
 import { renderUrls } from "../saveurl/renderUrls.js";
-import { styleButton } from "../common/common.js";
+import { emptyTrash } from "../saveurl/urlsCRUD.js";
+import { createTextButton } from "../common/common.js";
 import { showCustomConfirm } from "../common/confirm.js";
+import { createCollapsible } from "./renderCategory.js";
 import { t } from "../i18n/i18n.js";
+import { TRASH_CATEGORY } from "../constants.js";
 
 export function createTrashCategory() {
-  const trashCategoryContainer = document.getElementById(
-    "trashCategoryContainer"
-  );
+  const container = document.getElementById("trashCategoryContainer");
+  const count = (getSavedUrls()[TRASH_CATEGORY] || []).length;
 
-  // 현재 열린 상태 저장
-  const trashHeader = trashCategoryContainer.querySelector(".category-header[data-category='휴지통']");
-  const isOpen = trashHeader?.nextElementSibling?.style.display === "block";
-
-  trashCategoryContainer.innerHTML = "";
-
-  const trashWrapper = createTrashWrapper(isOpen);
-  trashCategoryContainer.appendChild(trashWrapper);
-}
-
-function createTrashWrapper(isOpen = false) {
   const wrapper = document.createElement("div");
-  wrapper.className = "trashCategory-wrapper";
-  wrapper.style.marginLeft = "10px";
-  wrapper.style.marginBottom = "3px";
+  wrapper.className = "category-wrapper trash-wrapper";
 
-  const header = createTrashCategoryHeader();
-  const urlList = renderUrls("휴지통");
-  if (isOpen) urlList.style.display = "block";
-
-  header.addEventListener("click", () => {
-    urlList.style.display =
-      urlList.style.display === "block" ? "none" : "block";
-  });
-
-  wrapper.append(header, urlList);
-  return wrapper;
-}
-
-function createTrashCategoryHeader() {
   const header = document.createElement("div");
   header.className = "category-header trash-header";
-  header.dataset.category = "휴지통";
+  header.dataset.category = TRASH_CATEGORY;
+
+  const chevron = document.createElement("span");
+  chevron.className = "chevron";
+  chevron.setAttribute("aria-hidden", "true");
 
   const title = document.createElement("span");
+  title.className = "category-title";
   title.textContent = t("trash");
 
-  const buttonsDiv = document.createElement("div");
-  buttonsDiv.className = "category-buttons";
+  const countEl = document.createElement("span");
+  countEl.className = "category-count";
+  countEl.textContent = count;
 
-  const trashBtn = trashDeleteAllButton();
-  buttonsDiv.append(trashBtn);
+  const titleGroup = document.createElement("div");
+  titleGroup.className = "category-title-group";
+  titleGroup.append(chevron, title, countEl);
 
-  header.append(title, buttonsDiv);
-  return header;
-}
+  const buttons = document.createElement("div");
+  buttons.className = "category-buttons";
+  const emptyBtn = createTextButton(t("emptyTrash"), "danger", () =>
+    showCustomConfirm(t("emptyTrashConfirm"), (ok) => ok && emptyTrash())
+  );
+  emptyBtn.disabled = count === 0;
+  buttons.append(emptyBtn);
 
-function trashDeleteAllButton() {
-  const btn = document.createElement("button");
-  btn.textContent = t("emptyTrash");
-  styleButton(btn, "gray");
+  header.append(titleGroup, buttons);
 
-  btn.addEventListener("click", (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    showCustomConfirm(
-      t("emptyTrashConfirm"),
-      (confirmation) => {
-        if (confirmation) {
-          emptyTrash(); // 확인 클릭 시 휴지통 비우기
-        }
-      }
-    );
-  });
+  const urlList = renderUrls(TRASH_CATEGORY);
+  createCollapsible(header, urlList, TRASH_CATEGORY);
 
-  return btn;
-}
-
-function emptyTrash() {
-  const savedUrls = { ...getSavedUrls() };
-  savedUrls["휴지통"] = [];
-  setSavedUrls(savedUrls);
-  chrome.storage.sync.set({ savedUrls: savedUrls }, () => {});
+  wrapper.append(header, urlList);
+  container.replaceChildren(wrapper);
 }

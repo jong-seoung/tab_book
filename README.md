@@ -9,121 +9,91 @@
 - `Alt+Shift+S` : 현재 창의 모든 탭 저장
 - `Alt+N` : 팝업 열기
 - 팝업 UI의 버튼을 통한 저장
-- 중복 URL 자동 방지
+- 중복 URL 자동 방지 (같은 URL은 한 번만 저장)
 
 ### 카테고리 관리
 - 카테고리 생성 / 이름 변경 / 삭제
 - 드래그 앤 드롭으로 카테고리 순서 변경
 - 활성 카테고리 드롭다운 선택 (단축키 저장 시 사용될 카테고리)
 - 기본 카테고리: "기본"
+- 카테고리 삭제 시 저장된 링크는 휴지통으로 이동 (원래 카테고리가 없으면 활성 카테고리로 복구)
 
 ### URL 관리
 - 클릭으로 새 탭에서 열기
-- 더블클릭으로 제목 인라인 편집
+- 연필 버튼으로 제목/URL 편집
 - 드래그 앤 드롭으로 URL 순서 변경 및 카테고리 간 이동
 - 삭제 시 휴지통으로 이동 / 복원 가능
 - "전체 열기" 버튼으로 카테고리 내 모든 URL 한번에 열기
 
-### 사용자 인증
-- Google OAuth 2.0 로그인
-- Pro/Free 티어 구분 (현재 구독 기능은 stub 상태)
-
 ### 데이터 저장
 - Chrome Sync Storage 사용 (기기 간 동기화)
+- 카테고리별로 키를 나눠 저장 (sync 저장소의 키당 8KB 제한 회피). 저장 실패 시 안내 후 화면을 저장소 값으로 되돌림
 
 ## 기술 스택
 
 - Vanilla JavaScript (ES6 Modules)
 - Chrome Extensions API (Manifest V3)
 - Chrome Storage Sync API
-- 커스텀 상태관리 (useState 옵저버 패턴)
+- 커스텀 상태관리 (단일 스토어 + 구독)
 
 ## 프로젝트 구조
 
 ```
 tab_book/
-├── popup.html              # 팝업 UI
-├── popup.js                # 팝업 진입점
-├── background.js           # 서비스 워커 (단축키 처리, 탭 열기)
-├── loadData.js             # 데이터 초기화 및 구독 설정
-├── css/
-│   └── popup.css
-├── icons/
-│   └── icon16/32/48/128.png
+├── popup.html / popup.js   # 팝업 UI / 진입점 (단축키 카테고리 선택 화면 포함)
+├── background.js           # 서비스 워커 (단축키 처리, 탭 열기, 알림)
+├── loadData.js             # 메인 화면 초기화 (한 번만 등록) 및 저장소 변경 구독
+├── build.js                # manifest 생성 + 웹스토어 zip 빌드
+├── manifest.template.json  # manifest 원본 (version 은 여기서 수정)
+├── css/popup.css           # 라이트/다크 테마 (CSS 변수)
+├── _locales/{ko,en}/       # manifest 다국어 (확장 이름·설명·단축키 설명). 브라우저 언어를 따르고 기본은 en
 └── src/
-    ├── useState.js         # 커스텀 상태관리
-    ├── env.js              # 환경변수 (API URL)
-    ├── activeCategory/
-    │   ├── renderActiveCategory.js   # 활성 카테고리 드롭다운
-    │   └── saveButton.js             # 저장 버튼 이벤트
-    ├── category/
-    │   ├── renderCategory.js         # 카테고리 목록 렌더링
-    │   ├── categoryCRUD.js           # 카테고리 CRUD
-    │   ├── settingButton.js          # 카테고리 설정 메뉴 (이름변경/삭제)
-    │   ├── openAllButton.js          # 전체 열기 버튼
-    │   ├── deleteAllButton.js        # 전체 삭제 버튼
-    │   ├── renderTrash.js            # 휴지통 카테고리 UI
-    │   └── categoryDragAndDrop.js    # [미사용] 레거시 드래그앤드롭
-    ├── saveurl/
-    │   ├── renderUrls.js             # URL 목록 렌더링 및 인라인 편집
-    │   └── urlsCRUD.js               # URL CRUD
-    ├── common/
-    │   ├── dragDropToCategoryAndUrls.js  # 드래그앤드롭 통합 핸들러
-    │   ├── confirm.js                    # 커스텀 모달 (confirm/alert/prompt)
-    │   ├── common.js                     # 공통 버튼 스타일 유틸
-    │   └── afterEvent.js                 # URL 목록 토글 헬퍼
-    ├── user/
-    │   ├── loadUserData.js           # 사용자 데이터 로드
-    │   ├── ProUserNoti.js            # 티어 제한 알림
-    │   ├── payment.js                # [미사용] 결제 연동 stub
-    │   └── toolTip.js                # 도움말 툴팁
-    └── public/
-        ├── p.png                     # 설정 아이콘
-        └── warning.webp              # 경고 아이콘
+    ├── constants.js        # "기본", "휴지통" 등 고정 카테고리 이름
+    ├── storage.js          # chrome.storage.sync 접근 (읽기/쓰기/이전) — popup·background 공용
+    ├── store.js            # commit(): 화면 상태 갱신 + 저장 + 실패 시 롤백
+    ├── useState.js         # 단일 상태 스토어
+    ├── activeCategory/     # 활성 카테고리 드롭다운, 저장 버튼
+    ├── category/           # 카테고리 렌더링/CRUD/설정 메뉴/전체 열기·삭제/휴지통
+    ├── saveurl/            # URL 목록 렌더링 및 CRUD
+    ├── common/             # 모달(confirm.js), 드래그앤드롭, 토스트, 공통 버튼
+    ├── i18n/               # 팝업 화면 다국어 (ko/en, 설정에서 직접 전환 가능)
+    └── user/toolTip.js     # 설정 패널 (가이드, 언어, 빠른 저장, 다크 모드)
 ```
-
-## 알려진 이슈 / 리팩토링 대상
-
-### 미사용 코드
-- `src/category/categoryDragAndDrop.js` — `dragDropToCategoryAndUrls.js`로 대체되어 사용되지 않음
-- `src/user/payment.js` — `redirectToPayment()`, `cancelPayment()` 함수가 어디서도 호출되지 않음
-- `src/user/loadUserData.js` — `syncSubscriptionStatus()` 미호출, 항상 `userActive = true`로 설정
-
-### 버그
-- `ProUserNoti.js` — `newCategoryInput`, `addCategoryBtn` 전역 변수를 참조하지만 스코프에 존재하지 않음
-- `confirm.js` — `getUsertoken()` 함수가 정의되지 않은 상태에서 호출됨
-- `renderUrls.js` — 인라인 편집 시 `click` 이벤트 리스너가 해제되지 않아 메모리 누수 가능
-
-### 코드 품질
-- "기본", "휴지통" 등 매직 스트링이 여러 파일에 하드코딩
-- 컴포넌트 라이프사이클 관리 부재
-- DOM 조작 코드와 비즈니스 로직 혼재
 
 ## 빌드 및 실행
 
-```bash
-# secrets.json 생성 (CLIENT_ID, EXTENSION_KEY 포함)
-# manifest.json 생성
-node generate-manifest.js
+Node.js만 있으면 됩니다 (npm 설치 불필요).
 
-# Chrome에서 로드
-# chrome://extensions → 개발자 모드 → 압축해제된 확장 프로그램 로드
+```bash
+node build.js
 ```
 
-## 데이터 구조 (Chrome Storage)
+- `manifest.json` 생성 → 개발용. `chrome://extensions` → 개발자 모드 → **압축해제된 확장 프로그램 로드**로 프로젝트 폴더를 엽니다.
+  - `secrets.json`(`{ "EXTENSION_KEY": "..." }`)이 있으면 key를 넣어 확장 ID를 고정하고, 없으면 key 없이 만듭니다.
+- `dist/tab-book-<버전>.zip` 생성 → **Chrome 웹스토어 업로드용**. key는 넣지 않습니다 (스토어가 ID 관리).
+  - 배포에 필요한 파일만 담고(README·템플릿·빌드 스크립트·secrets 제외), import 경로·아이콘·`_locales` 키가 빠지지 않았는지 검사합니다.
+
+### 웹스토어 배포 순서
+1. `manifest.template.json`의 `version`을 올립니다 (이미 올라간 버전보다 높아야 함).
+2. `node build.js`
+3. [개발자 대시보드](https://chrome.google.com/webstore/devconsole)에서 `dist/` 의 zip을 업로드하고 심사를 제출합니다.
+
+## 데이터 구조 (Chrome Storage Sync)
 
 ```json
 {
-  "categories": ["기본", "카테고리명", ...],
-  "savedUrls": {
-    "기본": [
-      { "title": "Google", "url": "https://google.com" }
-    ],
-    "휴지통": [
-      { "title": "Old Site", "url": "...", "beforeCategory": "기본" }
-    ]
-  },
+  "categories": ["기본", "카테고리명"],
   "activeCategory": "기본",
-  "userInfo": { "isActive": true, "expireDate": "..." }
+  "urls:기본": [{ "title": "Google", "url": "https://google.com" }],
+  "urls:카테고리명": [],
+  "urls:휴지통": [{ "title": "Old Site", "url": "...", "beforeCategory": "기본" }],
+  "locale": "ko",
+  "quickSave": false,
+  "darkMode": false
 }
 ```
+
+- 예전 형식(`savedUrls` 한 키)은 팝업/백그라운드가 처음 읽을 때 자동으로 위 형식으로 이전됩니다.
+- 제한: 카테고리 하나당 약 8KB(긴 URL 기준 50~80개), 전체 약 100KB.
+- 휴지통이 8KB에 가까워지면 오래된 항목부터 자동으로 비워집니다 (휴지통이 꽉 차서 삭제가 막히지 않도록).
+- 여러 기기에서 쓰는 경우 모든 기기를 같은 버전으로 업데이트해야 합니다. 예전 버전 기기가 저장한 내용은 새 형식 데이터를 덮어쓰지 않도록 무시됩니다.
