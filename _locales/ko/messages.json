@@ -1,10 +1,10 @@
 {
   "extName": {
-    "message": "Tab Book",
+    "message": "탭북 (Tab Book) - 탭 저장 · 탭 관리",
     "description": "확장 프로그램 이름"
   },
   "extDescription": {
-    "message": "작업 중인 탭들을 단축키 하나로 저장하고 쉽게 불러올 수 있는 가벼운 탭 관리 확장 프로그램",
+    "message": "탭북: 열어 둔 탭을 단축키 하나로 카테고리별 저장하고 한 번에 다시 여는 가벼운 탭 관리 확장 프로그램",
     "description": "웹스토어 / chrome://extensions 에 표시되는 설명 (최대 132자)"
   },
   "actionTitle": {
